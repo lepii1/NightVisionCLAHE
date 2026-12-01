@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digital Night Vision</title>
+<style>
+  :root {
+    --bg: #f4f6f5; --surface: #ffffff; --text: #17201b; --muted: #5d6b63; --line: #dbe2de;
+    --accent: #1f9d63; --accent-ink: #ffffff; --accent-soft: #e3f4ec; --danger: #c0392b; --danger-soft: #fbeae8;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1411; --surface: #16201a; --text: #e6efe9; --muted: #96a89d; --line: #27352c;
+      --accent: #36c785; --accent-ink: #062014; --accent-soft: #15301f; --danger: #ff7b6b; --danger-soft: #3a1b18;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  header h1 { font-size: 1.7rem; margin: 0 0 4px; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); }
+  .card-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 20px; margin-top: 20px; }
+
+  /* area unggah */
+  #drop { border: 2px dashed var(--line); border-radius: 12px; padding: 34px 18px; text-align: center; cursor: pointer;
+          transition: border-color .15s, background .15s; outline: none; }
+  #drop:hover, #drop:focus-visible, #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  #drop svg { width: 38px; height: 38px; color: var(--accent); }
+  #drop strong { display: block; font-size: 1.05rem; margin-top: 6px; }
+  #drop span { color: var(--muted); font-size: .92rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .grow { flex: 1; }
+
+  .btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit;
+         padding: 9px 16px; border-radius: 10px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.small { padding: 5px 11px; font-size: .88rem; border-radius: 8px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+
+  #selection { color: var(--muted); font-size: .95rem; }
+  #selection b { color: var(--text); }
+  .notice { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); font-size: .92rem; }
+  #error { display: none; margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--danger-soft); color: var(--danger); }
+
+  /* pengaturan */
+  details summary { cursor: pointer; font-weight: 600; }
+  .params { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px 24px; margin-top: 14px; }
+  .param label { display: flex; justify-content: space-between; font-size: .93rem; }
+  .param output { color: var(--accent); font-weight: 600; }
+  .param input[type=range] { width: 100%; accent-color: var(--accent); }
+  .param select { width: 100%; padding: 7px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; }
+  .param small { color: var(--muted); display: block; font-size: .82rem; }
+
+  /* progres */
+  #progressBox { display: none; margin-top: 16px; }
+  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+  #progressText { margin-top: 6px; color: var(--muted); font-size: .92rem; }
+
+  /* hasil */
+  #resultsHead { display: none; margin-top: 28px; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #resultsHead h2 { margin: 0; font-size: 1.25rem; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--line); cursor: zoom-in; }
+  .pair figure { margin: 0; position: relative; background: #000; }
+  .pair img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .pair figcaption { position: absolute; left: 6px; top: 6px; font-size: .72rem; background: rgba(0,0,0,.6); color: #fff; padding: 1px 7px; border-radius: 99px; }
+  .meta { padding: 10px 14px 4px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stat { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+  .actions { padding: 6px 14px 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .card.err { align-self: start; padding: 14px; background: var(--danger-soft); border-color: transparent; }
+  .card.err .name { color: var(--danger); }
+  .card.err p { margin: 4px 0 0; color: var(--danger); font-size: .9rem; }
+
+  /* modal perbandingan */
+  #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.82); z-index: 10; align-items: center; justify-content: center; padding: 20px; }
+  #modal.open { display: flex; }
+  .mbox { background: var(--surface); border-radius: 14px; padding: 14px; max-width: min(1100px, 100%); width: 100%; max-height: 100%; overflow: auto; }
+  .mhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .mhead .mname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .cmp { position: relative; user-select: none; touch-action: none; cursor: ew-resize; background: #000; border-radius: 8px; overflow: hidden; }
+  .cmp img { display: block; width: 100%; max-height: 72vh; object-fit: contain; margin: 0 auto; }
+  .cmp .top { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; clip-path: inset(0 0 0 50%); }
+  .cmp .tag { position: absolute; top: 10px; font-size: .78rem; background: rgba(0,0,0,.65); color: #fff; padding: 2px 9px; border-radius: 99px; }
+  .cmp .tag.l { left: 10px; } .cmp .tag.r { right: 10px; }
+  .cmp .line { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.6); pointer-events: none; }
+  #slider { width: 100%; margin-top: 10px; accent-color: var(--accent); }
+
+  footer { margin-top: 36px; color: var(--muted); font-size: .85rem; text-align: center; }
+  .sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Digital Night Vision</h1>
+    <p>Terangkan foto gelap: reduksi noise, penerangan otomatis, dan CLAHE.</p>
+  </header>
+
+  <section class="card-panel">
+    <div id="drop" tabindex="0" role="button" aria-label="Pilih atau seret foto, folder, atau ZIP">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <strong>Seret &amp; lepas di sini</strong>
+      <span>satu foto, banyak foto, satu folder, atau satu file ZIP berisi foto</span>
+    </div>
+    <input id="fileInput" class="sr" type="file" multiple accept="image/*,.zip,application/zip" tabindex="-1">
+    <input id="folderInput" class="sr" type="file" webkitdirectory multiple tabindex="-1">
+
+    <div class="row">
+      <button class="btn" id="pickFiles" type="button">Pilih foto / ZIP</button>
+      <button class="btn" id="pickFolder" type="button">Pilih folder</button>
+      <span id="selection" class="grow">Belum ada file dipilih.</span>
+      <button class="btn" id="clearBtn" type="button" disabled>Kosongkan</button>
+    </div>
+    <div id="ignored" class="notice" style="display:none"></div>
+
+    <details style="margin-top:16px">
+      <summary>Pengaturan lanjutan</summary>
+      <div class="params">
+        <div class="param">
+          <label for="p_target">Target kecerahan <output id="o_target"></output></label>
+          <input id="p_target" type="range" min="80" max="170" step="5">
+          <small>Semakin besar, hasil semakin terang.</small>
+        </div>
+        <div class="param">
+          <label for="p_prek">Reduksi noise <output id="o_prek"></output></label>
+          <input id="p_prek" type="range" min="0" max="3" step="0.1">
+          <small>0 = mati. Besar = lebih bersih tapi detail berkurang.</small>
+        </div>
+        <div class="param">
+          <label for="p_clip">Kekuatan CLAHE <output id="o_clip"></output></label>
+          <input id="p_clip" type="range" min="1" max="6" step="0.5">
+          <small>Peningkatan kontras lokal. Besar = lebih kontras (noise ikut naik).</small>
+        </div>
+        <div class="param">
+          <label for="p_tile">Ukuran tile CLAHE</label>
+          <select id="p_tile"><option>4</option><option>8</option><option>16</option><option>32</option></select>
+        </div>
+        <div class="param">
+          <label for="p_side">Ukuran maksimum gambar</label>
+          <select id="p_side">
+            <option value="1024">1024 px (cepat)</option>
+            <option value="1600">1600 px</option>
+            <option value="2400">2400 px</option>
+            <option value="0">Ukuran asli (lambat untuk foto besar)</option>
+          </select>
+          <small>Foto lebih besar akan diperkecil agar cepat diproses.</small>
+        </div>
+        <div class="param" style="align-self:end">
+          <button class="btn small" id="resetParams" type="button">Kembalikan ke bawaan</button>
+          <small id="paramSource"></small>
+        </div>
+      </div>
+    </details>
+
+    <div class="row">
+      <button class="btn primary" id="runBtn" type="button" disabled>Proses sekarang</button>
+    </div>
+    <div id="progressBox">
+      <div class="bar"><div id="bar"></div></div>
+      <div id="progressText"></div>
+    </div>
+    <div id="error" role="alert"></div>
+  </section>
+
+  <div id="resultsHead" class="row">
+    <h2 id="resultsTitle">Hasil</h2>
+    <span class="grow" id="resultsSummary" style="color:var(--muted)"></span>
+    <a id="zipBtn" class="btn primary" href="#" download>Unduh semua (ZIP)</a>
+  </div>
+  <div id="grid"></div>
+
+  <footer>Foto diproses di komputer ini dan tidak dikirim ke internet. Hasil dihapus otomatis setelah beberapa jam.</footer>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true" aria-label="Perbandingan sebelum dan sesudah">
+  <div class="mbox">
+    <div class="mhead">
+      <span class="mname" id="mname"></span>
+      <span>
+        <a class="btn small" id="mfull" target="_blank" rel="noopener">Ukuran penuh</a>
+        <a class="btn small primary" id="mdl">Unduh hasil</a>
+        <button class="btn small" id="mclose" type="button">Tutup (Esc)</button>
+      </span>
+    </div>
+    <div class="cmp" id="cmp">
+      <img id="imgA" alt="Asli">
+      <img id="imgB" class="top" alt="Hasil">
+      <span class="tag l">Asli</span><span class="tag r">Hasil</span>
+      <div class="line" id="cmpLine"></div>
+    </div>
+    <input id="slider" type="range" min="0" max="100" value="50" aria-label="Geser untuk membandingkan asli dan hasil">
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const IMG_RE = /\.(png|jpe?g|bmp|tiff?|webp)$/i, ZIP_RE = /\.zip$/i;
+const state = { files: [], job: null, timer: null, rendered: 0, total: 0, defaults: null, okCount: 0, errCount: 0, fails: 0 };
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+
+/* ---------------- pemilihan file ---------------- */
+let ignoredCount = 0;
+function addFiles(list) {
+  for (const f of list) {
+    const path = f.relPath || f.webkitRelativePath || f.name;
+    if (!(IMG_RE.test(path) || ZIP_RE.test(path))) { ignoredCount++; continue; }
+    const key = path + "|" + f.size;
+    if (state.files.some((x) => x.key === key)) continue;
+    state.files.push({ file: f, path, key });
+  }
+  renderSelection();
+}
+function renderSelection() {
+  const n = state.files.length;
+  const zips = state.files.filter((x) => ZIP_RE.test(x.path)).length;
+  const total = state.files.reduce((a, x) => a + x.file.size, 0);
+  $("#selection").innerHTML = n
+    ? `<b>${n}</b> file dipilih` + (zips ? ` (termasuk ${zips} ZIP)` : "") + ` &middot; ${fmtSize(total)}`
+    : "Belum ada file dipilih.";
+  $("#runBtn").disabled = !n || busy;
+  $("#clearBtn").disabled = !n || busy;
+  const ig = $("#ignored");
+  ig.style.display = ignoredCount ? "block" : "none";
+  ig.textContent = ignoredCount ? `${ignoredCount} file diabaikan karena bukan gambar atau ZIP.` : "";
+}
+async function traverse(entry, path) {
+  if (entry.isFile) {
+    return new Promise((res) => entry.file((f) => { Object.defineProperty(f, "relPath", { value: path + f.name }); res([f]); }, () => res([])));
+  }
+  if (entry.isDirectory) {
+    const reader = entry.createReader();
+    const all = [];
+    for (;;) {
+      const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+      if (!batch.length) break;
+      all.push(...batch);
+    }
+    return (await Promise.all(all.map((e) => traverse(e, path + entry.name + "/")))).flat();
+  }
+  return [];
+}
+async function filesFromDrop(dt) {
+  const items = dt.items ? Array.from(dt.items) : [];
+  if (items.length && items[0].webkitGetAsEntry) {
+    const entries = items.map((i) => i.webkitGetAsEntry()).filter(Boolean);
+    if (entries.length) {
+      const found = (await Promise.all(entries.map((e) => traverse(e, "")))).flat();
+      if (found.length) return found;
+    }
+  }
+  return Array.from(dt.files);                       // cadangan bila folder tidak terbaca
+}
+
+const drop = $("#drop");
+drop.addEventListener("click", () => $("#fileInput").click());
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileInput").click(); } });
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", async (e) => { addFiles(await filesFromDrop(e.dataTransfer)); });
+$("#pickFiles").addEventListener("click", () => $("#fileInput").click());
+$("#pickFolder").addEventListener("click", () => $("#folderInput").click());
+$("#fileInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+$("#folderInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+$("#clearBtn").addEventListener("click", () => { state.files = []; ignoredCount = 0; renderSelection(); });
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => e.preventDefault());
+
+/* ---------------- pengaturan ---------------- */
+const sliders = [["p_target", "o_target", (v) => v], ["p_prek", "o_prek", (v) => (+v === 0 ? "mati" : (+v).toFixed(1))], ["p_clip", "o_clip", (v) => (+v).toFixed(1)]];
+function refreshLabels() { sliders.forEach(([id, out, f]) => { $("#" + out).textContent = f($("#" + id).value); }); }
+sliders.forEach(([id]) => $("#" + id).addEventListener("input", refreshLabels));
+function setRange(id, v) {
+  const el = $("#" + id);
+  if (+v < +el.min) el.min = v;
+  if (+v > +el.max) el.max = v;
+  el.value = v;
+}
+function setSelect(id, v) {
+  const el = $("#" + id);
+  if (![...el.options].some((o) => +o.value === +v || o.text === String(v))) el.add(new Option(v, v));
+  el.value = String(v);
+}
+function applyParams(d) {
+  setRange("p_target", d.TARGET_MEAN); setRange("p_prek", d.PRE_K); setRange("p_clip", d.CLAHE_CLIP);
+  setSelect("p_tile", d.CLAHE_TILE); setSelect("p_side", d.MAX_SIDE);
+  refreshLabels();
+}
+function readParams() {
+  return { TARGET_MEAN: +$("#p_target").value, PRE_K: +$("#p_prek").value, CLAHE_CLIP: +$("#p_clip").value,
+           CLAHE_TILE: +$("#p_tile").value, MAX_SIDE: +$("#p_side").value };
+}
+async function loadDefaults() {
+  try {
+    state.defaults = await (await fetch("/api/defaults")).json();
+    applyParams(state.defaults);
+    $("#paramSource").textContent = state.defaults.source === "optimal"
+      ? "Bawaan = parameter hasil optimasi dataset." : "Bawaan = parameter standar program.";
+  } catch (e) { applyParams({ TARGET_MEAN: 125, PRE_K: 1, CLAHE_CLIP: 2, CLAHE_TILE: 8, MAX_SIDE: 1600 }); }
+}
+$("#resetParams").addEventListener("click", () => state.defaults && applyParams(state.defaults));
+
+/* ---------------- proses ---------------- */
+let busy = false;
+function setBusy(b) { busy = b; $("#runBtn").disabled = b || !state.files.length; $("#clearBtn").disabled = b || !state.files.length; $("#runBtn").textContent = b ? "Memproses…" : "Proses sekarang"; }
+function showError(msg) { const e = $("#error"); e.textContent = msg; e.style.display = msg ? "block" : "none"; }
+function showProgress(text, pct) { $("#progressBox").style.display = "block"; $("#progressText").textContent = text; $("#bar").style.width = pct + "%"; }
+
+function resetResults() {
+  clearTimeout(state.timer);
+  state.job = null; state.rendered = 0; state.okCount = 0; state.errCount = 0; state.fails = 0;
+  $("#grid").innerHTML = ""; $("#resultsHead").style.display = "none"; $("#resultsSummary").textContent = "";
+  $("#zipBtn").style.display = "none"; showError("");
+}
+
+async function run() {
+  resetResults(); setBusy(true);
+  const fd = new FormData();
+  state.files.forEach((f) => fd.append("files", f.file, f.path));
+  fd.append("params", JSON.stringify(readParams()));
+  showProgress("Mengunggah file…", 3);
+  let res, data = {};
+  try { res = await fetch("/api/process", { method: "POST", body: fd }); data = await res.json().catch(() => ({})); }
+  catch (e) { showError("Tidak bisa menghubungi server. Pastikan program (python app.py) masih berjalan."); setBusy(false); $("#progressBox").style.display = "none"; return; }
+  if (!res.ok) { showError(data.error || "Terjadi kesalahan saat mengunggah."); setBusy(false); $("#progressBox").style.display = "none"; return; }
+  state.job = data.job; state.total = data.total;
+  $("#resultsHead").style.display = "flex";
+  $("#resultsTitle").textContent = "Hasil";
+  $("#zipBtn").href = `/api/zip/${state.job}`;
+  poll();
+}
+
+async function poll() {
+  let data;
+  try { data = await (await fetch(`/api/status/${state.job}`)).json(); state.fails = 0; }
+  catch (e) {
+    if (++state.fails > 6) { showError("Koneksi ke server terputus."); setBusy(false); return; }
+    state.timer = setTimeout(poll, 800); return;
+  }
+  for (const it of data.items.slice(state.rendered)) addCard(it);
+  state.rendered = data.items.length;
+  showProgress(`Memproses ${data.done} / ${data.total} gambar…`, Math.max(5, (data.done / data.total) * 100));
+  $("#zipBtn").style.display = state.okCount ? "inline-flex" : "none";
+  if (data.finished) { finish(); } else { state.timer = setTimeout(poll, 500); }
+}
+function finish() {
+  setBusy(false);
+  showProgress(`Selesai: ${state.okCount} gambar berhasil` + (state.errCount ? `, ${state.errCount} gagal` : "") + ".", 100);
+  $("#resultsSummary").textContent = `${state.okCount} berhasil` + (state.errCount ? ` · ${state.errCount} gagal` : "");
+}
+
+function addCard(it) {
+  const grid = $("#grid");
+  const card = document.createElement("article");
+  if (it.error) {
+    state.errCount++;
+    card.className = "card err";
+    card.innerHTML = `<div class="name">${esc(it.name)}</div><p>${esc(it.error)}</p>`;
+    grid.appendChild(card); return;
+  }
+  state.okCount++;
+  const base = `/files/${state.job}/${it.base}`;
+  card.className = "card";
+  card.innerHTML = `
+    <div class="pair" title="Klik untuk membandingkan">
+      <figure><img loading="lazy" alt="Asli" src="${base}_asli.jpg"><figcaption>Asli</figcaption></figure>
+      <figure><img loading="lazy" alt="Hasil" src="${base}_hasil.jpg"><figcaption>Hasil</figcaption></figure>
+    </div>
+    <div class="meta"><span class="name" title="${esc(it.name)}">${esc(it.name)}</span>
+      <span class="stat">Terang ${Math.round(it.bright_in)} → ${Math.round(it.bright_out)}</span></div>
+    <div class="actions">
+      <a class="btn small primary" href="${base}_hasil.png?download=1">Unduh hasil</a>
+      <a class="btn small" href="${base}_banding.png?download=1" title="Gambar asli dan hasil berdampingan">Unduh perbandingan</a>
+      <button class="btn small" type="button" data-open>Lihat besar</button>
+    </div>`;
+  const open = () => openModal(it, base);
+  card.querySelector(".pair").addEventListener("click", open);
+  card.querySelector("[data-open]").addEventListener("click", open);
+  grid.appendChild(card);
+}
+$("#runBtn").addEventListener("click", run);
+
+/* ---------------- modal perbandingan ---------------- */
+const modal = $("#modal"), slider = $("#slider");
+function setSplit(v) { $("#imgB").style.clipPath = `inset(0 0 0 ${v}%)`; $("#cmpLine").style.left = v + "%"; slider.value = v; }
+function openModal(it, base) {
+  $("#mname").textContent = it.name + `  (${it.w}×${it.h})`;
+  $("#imgA").src = `${base}_asli.jpg`; $("#imgB").src = `${base}_hasil.jpg`;
+  $("#mfull").href = `${base}_hasil.png`; $("#mdl").href = `${base}_hasil.png?download=1`;
+  setSplit(50); modal.classList.add("open");
+}
+function closeModal() { modal.classList.remove("open"); }
+$("#mclose").addEventListener("click", closeModal);
+modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+slider.addEventListener("input", () => setSplit(+slider.value));
+const cmp = $("#cmp");
+let dragging = false;
+function moveSplit(e) { const r = cmp.getBoundingClientRect(); setSplit(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100))); }
+cmp.addEventListener("pointerdown", (e) => { dragging = true; cmp.setPointerCapture(e.pointerId); moveSplit(e); });
+cmp.addEventListener("pointermove", (e) => { if (dragging) moveSplit(e); });
+cmp.addEventListener("pointerup", () => { dragging = false; });
+
+loadDefaults(); renderSelection();
+</script>
+</body>
+</html>
